@@ -76,6 +76,8 @@ class ExportTest {
         val out = File(work, "out")
         val temp = File(work, "tmp")
         val result = export(out, temp = temp)
+        // For looking at the pages by hand: WAE_KEEP_EXPORT=/some/dir ./gradlew -PcoreOnly :core:test
+        System.getenv("WAE_KEEP_EXPORT")?.let { out.copyRecursively(File(it), overwrite = true) }
 
         assertEquals(listOf("Bob Example", "Hiking club \uD83C\uDFD4", "Alice Example"), result.chats.map { it.info.name })
         assertEquals(2, result.calls)
@@ -115,7 +117,8 @@ class ExportTest {
         assertTrue(html.contains("Hi! &lt;b&gt;bold?&lt;/b&gt; &amp; &quot;quotes&quot;<br>second line"))
         assertFalse(html.contains("<b>bold?</b>"))
         assertTrue(html.contains("<a href=\"https://example.org/path?a=1&amp;b=2\" rel=\"noreferrer\">https://example.org/path?a=1&amp;b=2</a>."))
-        assertTrue(html.contains("<img src=\"../media/WhatsApp%20Images/IMG-20260101-WA0001.jpg\""))
+        assertTrue(html.contains("<img src=\"../media/WhatsApp%20Images/IMG-20260101-WA0001.jpg\" loading=\"lazy\" alt=\"IMG-20260101-WA0001.jpg\">"))
+        assertTrue(html.contains("\uD83D\uDCCE Audio PTT-20260101-WA0002.opus: file not found on the phone</div>"))
         assertTrue(html.contains("href=\"geo:45.4642,9.19?q=45.4642,9.19\""))
         assertTrue(html.contains("Thursday 1 January 2026"))
         assertTrue(html.contains("Friday 2 January 2026"))
@@ -151,6 +154,11 @@ class ExportTest {
         assertEquals(3, chats.getJSONObject(0).getInt("html_pages"))
         assertTrue(File(out, "index.html").readText().contains("href=\"html/Hiking%20club%20%F0%9F%8F%94.html\""))
         assertTrue(File(out, "README.txt").readText().contains("2 copied, 2 not found"))
+
+        // The private copy got the lookup indexes.
+        val indexes = HashSet<String>()
+        db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'wae_%'") { indexes += it.text("name")!! }
+        assertEquals(setOf("wae_message_chat_time", "wae_add_on_parent", "wae_missed_call_message", "wae_vcard_message"), indexes)
     }
 
     @Test

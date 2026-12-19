@@ -46,11 +46,29 @@ class WaDatabase(private val db: SqlDb, private val contactName: (String) -> Str
                 jids[l]?.user?.let { u -> lidUserToPn[u] = p }
             }
         }
+        addIndexes()
         db.query("SELECT chat.jid_row_id AS j, chat.subject AS s FROM chat WHERE chat.subject IS NOT NULL") {
             val s = it.text("s") ?: return@query
             val jid = jids[it.long("j") ?: return@query] ?: return@query
             groupSubjects[jid.raw] = s
         }
+    }
+
+    /**
+     * The decrypted database is our own temporary copy, so it may get indexes for the lookups
+     * this class makes; without them a big backup would be scanned once per batch. Failure is
+     * harmless (only slower), e.g. on a read-only connection.
+     */
+    private fun addIndexes() {
+        fun index(name: String, table: String?, vararg cols: String) {
+            if (table == null || !schema.has(table) || !cols.all { schema.has(table, it) }) return
+            runCatching { db.execute("CREATE INDEX IF NOT EXISTS $name ON $table(${cols.joinToString(", ")})") }
+        }
+        index("wae_message_chat_time", "message", "chat_row_id", "timestamp")
+        index("wae_add_on_parent", "message_add_on", "parent_message_row_id")
+        index("wae_missed_call_message", "missed_call_logs", "message_row_id")
+        // (vcardTable is declared further down, so it is not initialised yet here.)
+        index("wae_vcard_message", listOf("message_vcard", "messages_vcards").firstOrNull { schema.has(it) }, "message_row_id")
     }
 
     /** The jid for a row, with a LID replaced by the phone-number jid when known. */
@@ -191,7 +209,7 @@ class WaDatabase(private val db: SqlDb, private val contactName: (String) -> Str
                 if (!rows.containsKey(id)) rows[id] = RawRow.from(r)
             }
             val reactions = HashMap<Long, MutableList<Reaction>>()
-            if (hasReactions) {
+            if (hasReactions) runCatching {
                 db.query(
                     "SELECT message_add_on.parent_message_row_id AS pid, message_add_on_reaction.reaction AS emoji, " +
                         "${schema.col("message_add_on", "from_me", "from_me")}, ${schema.col("message_add_on", "sender_jid_row_id", "sender_row")} " +
@@ -205,10 +223,10 @@ class WaDatabase(private val db: SqlDb, private val contactName: (String) -> Str
             }
             val vcards = HashMap<Long, MutableList<String>>()
             vcardTable?.let { t ->
-                db.query("SELECT message_row_id AS mid, vcard FROM $t WHERE message_row_id IN $inList") { r ->
+                runCatching { db.query("SELECT message_row_id AS mid, vcard FROM $t WHERE message_row_id IN $inList") { r ->
                     val v = r.text("vcard") ?: return@query
                     vcards.getOrPut(r.long("mid")!!) { ArrayList() } += v
-                }
+                } }
             }
             for (i in start until end) {
                 val raw = rows[ids[i]] ?: continue

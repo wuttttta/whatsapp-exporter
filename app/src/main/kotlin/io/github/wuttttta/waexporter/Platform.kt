@@ -50,6 +50,8 @@ class AndroidDb(private val db: SQLiteDatabase) : SqlDb {
         }
     }
 
+    override fun execute(sql: String) = db.execSQL(sql)
+
     private class CursorRow(private val c: Cursor, private val index: Map<String, Int>) : SqlRow {
         private fun i(column: String) = index[column.lowercase()] ?: throw IllegalArgumentException("No column $column")
         override fun isNull(column: String) = c.isNull(i(column))

@@ -23,6 +23,10 @@ class JdbcDb(file: File) : SqlDb, Closeable {
         }
     }
 
+    override fun execute(sql: String) {
+        conn.createStatement().use { it.execute(sql) }
+    }
+
     private class Row(private val rs: ResultSet, private val index: Map<String, Int>) : SqlRow {
         private fun obj(c: String): Any? = rs.getObject(index[c.lowercase()] ?: error("No column $c"))
         override fun isNull(column: String) = obj(column) == null

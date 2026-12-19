@@ -194,8 +194,9 @@ class ExportViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             // The key works: keep it only if asked to.
-            if (s.remember) KeyVault.save(ctx, key) else if (s.keyFromVault || KeyVault.has(ctx)) KeyVault.clear(ctx)
-            _state.update { it.copy(keyFromVault = s.remember) }
+            // A Keystore problem must not cost the export: then the key is just not remembered.
+            val saved = if (s.remember) runCatching { KeyVault.save(ctx, key) }.isSuccess else { KeyVault.clear(ctx); false }
+            _state.update { it.copy(keyFromVault = saved, remember = saved) }
 
             // 2. Read and export.
             progress(ExportProgress(Phase.READING, 0, 0))

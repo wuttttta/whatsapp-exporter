@@ -9,6 +9,9 @@ package io.github.wuttttta.waexporter.db
  */
 interface SqlDb {
     fun query(sql: String, onRow: (SqlRow) -> Unit)
+
+    /** Runs a statement that returns nothing. Only used to add indexes to our private copy. */
+    fun execute(sql: String) {}
 }
 
 interface SqlRow {

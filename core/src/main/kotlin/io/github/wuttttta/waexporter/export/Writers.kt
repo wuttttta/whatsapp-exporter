@@ -299,7 +299,7 @@ class HtmlChatWriter(
     private fun writeMedia(bw: BufferedWriter, m: ChatMessage, media: MediaRef) {
         val p = media.exportedPath
         if (p == null) {
-            bw.write("<div class=\"file\">\uD83D\uDCCE ${Html.esc(mediaLine(m) ?: "")}</div>")
+            bw.write("<div class=\"file\">\uD83D\uDCCE ${Html.esc(mediaLine(m)?.removePrefix("<")?.removeSuffix(">") ?: "")}</div>")
             return
         }
         val src = up + Html.href(p)
@@ -307,7 +307,7 @@ class HtmlChatWriter(
         bw.write("<div class=\"media\">")
         when {
             mime.startsWith("image/") || m.typeLabel in setOf("image", "sticker", "view_once_image") ->
-                bw.write("<a href=\"$src\"><img src=\"$src\" loading=\"lazy\" alt=\"\"></a>")
+                bw.write("<a href=\"$src\"><img src=\"$src\" loading=\"lazy\" alt=\"${Html.esc(media.fileName ?: "photo")}\"></a>")
             mime.startsWith("video/") || m.typeLabel in setOf("video", "gif", "view_once_video") ->
                 bw.write("<video controls preload=\"none\" src=\"$src\"></video>")
             mime.startsWith("audio/") || m.typeLabel == "audio" ->
