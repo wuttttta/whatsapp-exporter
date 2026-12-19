@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stack of chat bubbles with an arrow out of a box. Deliberately not WhatsApp's logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.55"
+        android:pathData="M30,34 h30 a6,6 0 0 1 6,6 v12 a6,6 0 0 1 -6,6 h-20 l-8,7 v-7 h-2 a6,6 0 0 1 -6,-6 v-12 a6,6 0 0 1 6,-6 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M48,46 h30 a6,6 0 0 1 6,6 v12 a6,6 0 0 1 -6,6 h-2 v7 l-8,-7 h-20 a6,6 0 0 1 -6,-6 v-12 a6,6 0 0 1 6,-6 Z" />
+    <path android:fillColor="#2E5E4E"
+        android:pathData="M63,51 l7,7 h-4.5 v7 h-5 v-7 h-4.5 Z" />
+</vector>

@@ -1,0 +1,31 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    // AES-GCM that streams on decryption. The JCE GCM ciphers (SunJCE, Conscrypt) hold the whole
+    // ciphertext in memory until the tag is checked, which a multi-GB backup cannot afford.
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.80'
+
+    testImplementation 'junit:junit:4.13.2'
+    // The app opens the database with android.database.sqlite; tests use the same SQL via JDBC.
+    testImplementation 'org.xerial:sqlite-jdbc:3.47.1.0'
+    testImplementation 'org.json:json:20240303'
+}
+
+test {
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
