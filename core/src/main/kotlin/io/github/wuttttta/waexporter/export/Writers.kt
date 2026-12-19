@@ -150,6 +150,10 @@ class JsonChatWriter(dir: File, private val path: String, chat: ChatInfo, privat
         j.name("type").value(chat.kind.label)
         j.name("note").value(Html.PRIVACY)
         j.name("messages").arr()
+        // Layout (a valid JSON document either way, but easy to read line by line too):
+        // line 1 is the header up to "messages":[, then one message object per line (from the
+        // second on, preceded by a comma), and the last line is ]}.
+        w.write("\n")
     }
 
     override fun message(m: ChatMessage) {

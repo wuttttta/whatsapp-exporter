@@ -40,6 +40,8 @@ class Exporter(
     private var mediaMissing = 0
     private val vcardFiles = HashMap<String, String>()
     private val vcardNames = HashSet<String>()
+    /** Per exported chat: local date -> [sent, received], non-system messages only. */
+    private val dailyByChat = LinkedHashMap<ExportedChat, java.util.TreeMap<String, LongArray>>()
 
     private fun checkCancel() { if (isCancelled()) throw ExportCancelledException() }
 
@@ -63,6 +65,7 @@ class Exporter(
                 if (options.txt) TxtChatWriter(tempDir, "txt/$base.txt", chat, times) else null,
             )
             var count = 0L
+            val days = java.util.TreeMap<String, LongArray>()
             try {
                 val ids = wa.messageIds(chat)
                 wa.readMessages(chat, ids, attachments, onBatch = { n ->
@@ -72,6 +75,7 @@ class Exporter(
                 }) { m ->
                     count++
                     writers.forEach { it.message(m) }
+                    if (!m.system) days.getOrPut(times.date(m.timestamp)) { LongArray(2) }[if (m.fromMe) 0 else 1]++
                 }
                 if (count == 0L && !options.includeEmptyChats) {
                     writers.forEach { it.abort() }
@@ -82,7 +86,9 @@ class Exporter(
                 writers.forEach { it.abort() }
                 throw e
             }
-            exported += ExportedChat(chat, base, html?.pageCount ?: 0, count)
+            val done1 = ExportedChat(chat, base, html?.pageCount ?: 0, count)
+            exported += done1
+            dailyByChat[done1] = days
         }
 
         checkCancel()
@@ -90,6 +96,7 @@ class Exporter(
         val calls = exportCalls()
         writeIndex(exported, calls)
         writeChatsJson(exported, calls)
+        writeDaily()
         writeReadme(exported, calls)
         return ExportResult(exported, exported.sumOf { it.exportedMessages }, mediaCopied, mediaMissing, calls)
     }
@@ -227,6 +234,57 @@ class Exporter(
         }
     }
 
+    /**
+     * stats/daily.json: message counts per day, without any message text, for charting tools.
+     * ```
+     * {"format":"whatsapp-exporter-daily/1",
+     *  "time_zone":"Europe/Rome",
+     *  "counts":"…",
+     *  "days":{"2026-01-01":{"sent":4,"received":6}, …},        // all chats except status and broadcast
+     *  "chats":[{"name":"…","type":"private","file":"…","days":{…same shape…}}, …]}
+     * ```
+     * Days are local calendar dates in time_zone, in ascending order. A message counts if it is
+     * not a system line (joins, missed calls, security notices); deleted messages count.
+     * "sent" is from_me, "received" everything else. "file" is the chat's file name in
+     * html/, json/ and txt/ without extension (unique, unlike names).
+     */
+    private fun writeDaily() {
+        val totals = java.util.TreeMap<String, LongArray>()
+        for ((chat, days) in dailyByChat) {
+            if (chat.info.kind == ChatKind.STATUS || chat.info.kind == ChatKind.BROADCAST) continue
+            for ((day, c) in days) totals.getOrPut(day) { LongArray(2) }.let { it[0] += c[0]; it[1] += c[1] }
+        }
+        fun JsonOut.days(map: Map<String, LongArray>) {
+            beginObject()
+            for ((day, c) in map) {
+                name(day).beginObject(); name("sent").value(c[0]); name("received").value(c[1]); endObject()
+            }
+            endObject()
+        }
+        sink.write("stats/daily.json") { os ->
+            val w = os.bufferedWriter(Charsets.UTF_8)
+            val j = JsonOut(w)
+            j.beginObject()
+            j.name("format").value("whatsapp-exporter-daily/1")
+            j.name("time_zone").value(times.zone.id)
+            j.name("counts").value("Non-system messages per local day; sent = from me. Totals leave out status updates and broadcast lists.")
+            j.name("days"); j.days(totals)
+            j.name("chats").beginArray()
+            for ((chat, days) in dailyByChat) {
+                j.beginObject()
+                j.name("name").value(chat.info.name)
+                j.name("type").value(chat.info.kind.label)
+                j.name("file").value(chat.fileBase)
+                j.name("days"); j.days(days)
+                j.endObject()
+            }
+            j.endArray()
+            j.endObject()
+            w.write("\n")
+            w.flush()
+        }
+    }
+
     private fun writeReadme(chats: List<ExportedChat>, calls: Int) {
         sink.write("README.txt") { os ->
             val w = os.bufferedWriter(Charsets.UTF_8)
@@ -242,6 +300,7 @@ class Exporter(
                 index.html   open in a browser: list of chats, each in html/ (long chats are split into pages)
                 json/        one JSON file per chat (chats.json lists them)
                 txt/         one plain-text file per chat
+                stats/       daily.json: messages sent and received per day (counts only, no text)
                 media/       ${if (options.copyMedia) "photos, videos, voice notes and documents ($mediaCopied copied, $mediaMissing not found on the phone)" else "not included in this export"}
 
                 Times are in ${times.zone.id}. Chats with no saved name show the phone number:

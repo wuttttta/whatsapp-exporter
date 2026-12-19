@@ -155,6 +155,30 @@ class ExportTest {
         assertTrue(File(out, "index.html").readText().contains("href=\"html/Hiking%20club%20%F0%9F%8F%94.html\""))
         assertTrue(File(out, "README.txt").readText().contains("2 copied, 2 not found"))
 
+        // Per-message lines in the chat JSON, and the daily counts.
+        val lines = File(out, "json/Alice Example.json").readLines()
+        assertTrue(lines[0].endsWith("\"messages\":["))
+        assertTrue(lines[1].startsWith("{\"id\":1,"))
+        assertTrue(lines[2].startsWith(",{\"id\":2,"))
+        assertEquals("]}", lines.last())
+        val daily = JSONObject(File(out, "stats/daily.json").readText())
+        assertEquals("whatsapp-exporter-daily/1", daily.getString("format"))
+        assertEquals("Z", daily.getString("time_zone"))
+        val days = daily.getJSONObject("days")
+        assertEquals(setOf("2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"), days.keySet())
+        val raw = File(out, "stats/daily.json").readText().substringAfter("\"days\":").substringBefore("}},")
+        val order = Regex("\"(\\d{4}-\\d{2}-\\d{2})\"").findAll(raw).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"), order) // ascending in the file
+        fun JSONObject.counts(day: String) = getJSONObject(day).let { it.getLong("sent") to it.getLong("received") }
+        assertEquals(4L to 6L, days.counts("2026-01-01"))   // system lines (encryption notice, missed call) left out
+        assertEquals(0L to 2L, days.counts("2026-01-02"))
+        assertEquals(1L to 3L, days.counts("2026-01-03"))
+        assertEquals(782L to 1564L, days.counts("2026-01-04"))
+        val bobDaily = daily.getJSONArray("chats").getJSONObject(0)
+        assertEquals("Bob Example", bobDaily.getString("file"))
+        assertEquals(782L to 1564L, bobDaily.getJSONObject("days").counts("2026-01-04"))
+        assertFalse(File(out, "stats/daily.json").readText().contains("Hi!"))
+
         // The private copy got the lookup indexes.
         val indexes = HashSet<String>()
         db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'wae_%'") { indexes += it.text("name")!! }

@@ -76,9 +76,25 @@ html/<chat>.html     each chat; long chats are split into pages of 2000 messages
 json/<chat>.json     each chat as JSON: time, sender, text, caption, media, reply, reactions, location, contacts
 txt/<chat>.txt       each chat as plain text, one line per message
 calls.html|json|txt  the call log
+stats/daily.json     messages sent and received per day, overall and per chat: counts only, no text
 media/…              copied media (only if chosen), same sub-folders as WhatsApp's Media folder
 vcards/…             shared contact cards
 ```
+
+Formats for other programs (`chats.json` says `"format": "whatsapp-exporter/1"`; a field rename
+would bump it to `/2`):
+
+- `json/<chat>.json`: `{"name","jid","type","note","messages":[…]}`, `type` being `private`, `group`,
+  `broadcast`, `status`, `channel` or `other`. Each message has `id`, `timestamp` (ms), `time`
+  (ISO 8601 with the phone's offset), `from_me`, `type`, and when present `system: true`,
+  `deleted: true`, `sender`, `sender_jid`, `text`, `caption`, `media`, `quoted`, `location`,
+  `reactions`, `vcards`. Line layout: line 1 is the header up to `"messages":[`, then one message
+  per line (from the second on, starting with a comma), and the last line is `]}`.
+- `stats/daily.json` (always written, even without JSON):
+  `{"format":"whatsapp-exporter-daily/1","time_zone":"…","days":{"YYYY-MM-DD":{"sent":n,"received":n}},"chats":[{"name","type","file","days":{…}}]}`.
+  Days are local dates, ascending. A message counts unless it is a system line; deleted messages
+  count. The `days` totals leave out status updates and broadcast lists (whose messages also appear
+  in the individual chats); `chats` lists every chat with its own days.
 
 HTML pages are self-contained: inline styles, no scripts, nothing loaded from the internet. They
 follow the phone's dark mode. Times are in the phone's time zone.
